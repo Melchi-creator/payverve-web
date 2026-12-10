@@ -35,5 +35,19 @@ export async function POST(request: Request) {
       maxAge: 60 * 60 * 24 * 7,
     });
   }
+  if (result.status === 504 || result.status === 503) {
+    // Flask may have created the account before the answer was lost, and a
+    // second try would then be refused as "email already has an account".
+    return NextResponse.json(
+      {
+        code: result.status,
+        message:
+          "We didn't hear back from Payverve, but your account may have been created. " +
+          "Check your email for a code, or sign in with the email and password you just chose. " +
+          "If neither works, try signing up again in a minute.",
+      },
+      { status: result.status },
+    );
+  }
   return relay(result);
 }

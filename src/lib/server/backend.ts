@@ -41,6 +41,10 @@ type CallOptions = {
   query?: Record<string, string | undefined>;
 };
 
+// Render puts an idle API to sleep, and waking it can take most of a minute.
+// A shorter limit reported a sleeping server as a connection problem.
+const TIMEOUT_MS = 75_000;
+
 function url(path: string, query?: CallOptions["query"]) {
   if (!API_URL) {
     throw new Error("PAYVERVE_API_URL is not set");
@@ -64,9 +68,19 @@ async function raw<T>(path: string, opts: CallOptions, token?: string) {
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
       cache: "no-store",
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.name === "TimeoutError") {
+      return {
+        status: 504,
+        json: {
+          code: 504,
+          status_message: "gateway timeout",
+          message: "Payverve is taking longer than usual to respond. Please try again in a minute.",
+        } as Envelope<T>,
+      };
+    }
     return {
       status: 503,
       json: {
