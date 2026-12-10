@@ -12,6 +12,7 @@ const icons: Record<string, ReactNode> = {
   setup: <><path d="M12 3l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z" /></>,
   payments: <><rect x="3" y="6" width="18" height="13" rx="2.5" /><path d="M3 10.5h18M7 15h3" /></>,
   settings: <><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12" /></>,
+  account: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></>,
   docs: <><path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20z" /><path d="M14 3.5V8h4M9 12.5h6M9 16h6" /></>,
   logout: <><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M10 16l-4-4 4-4M6 12h10" /></>,
 };
@@ -39,6 +40,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     ...(onboarding && remaining > 0 ? [{ href: "/dashboard/setup", label: "Get started", icon: "setup", badge: `${steps.length - remaining}/${steps.length}` }] : []),
     { href: "/dashboard/payments", label: "Payments", icon: "payments" },
     { href: "/dashboard/settings", label: "API & Webhooks", icon: "settings" },
+    { href: "/dashboard/account", label: "Account & security", icon: "account" },
   ];
 
   async function logout() {
