@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PayVerve Business (web)
 
-## Getting Started
+The business dashboard: owners sign up, verify their email, set a transaction
+PIN, verify their identity, create their business, and manage API keys and
+webhooks. Built with Next.js 16 (App Router) and TypeScript.
 
-First, run the development server:
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # then set PAYVERVE_API_URL to the Flask API
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## How it talks to the API
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The browser never holds a PayVerve token. `src/app/api/**` route handlers call
+the Flask API server to server (`src/lib/server/backend.ts`) and keep the
+access and refresh tokens in httpOnly, SameSite=Lax cookies. A 401 from Flask
+triggers one refresh and one retry. Each handler forwards only the fields it
+names, and state-changing requests from another origin are refused.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Because of this, Flask needs no CORS change for the web app.
 
-## Learn More
+| Page | Flask endpoints |
+|---|---|
+| `/signup` | `POST /users` |
+| `/verify-email` | `POST /users/verify`, `POST /users/resend-email` |
+| `/login` | `POST /user-login`, `POST /user-refresh-token` |
+| `/dashboard/setup` | `GET /merchants/me/onboarding`, `POST /users/{id}/create-transaction-pin`, `PUT /kycs/{id}`, `POST /merchants` |
+| `/dashboard/payments` | `GET /merchants/me/charges` |
+| `/dashboard/settings` | `GET /merchants/me`, `POST /merchants/me/secret-key`, `POST /merchants/me/webhook-secret`, `PUT /merchants/me/webhook` |
 
-To learn more about Next.js, take a look at the following resources:
+## Brand
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Colours, type and shadows are Tailwind theme tokens in `src/app/globals.css`.
+The logo in `src/components/ui/logo.tsx` is drawn to match the app's mark;
+swap in the official SVG there.
