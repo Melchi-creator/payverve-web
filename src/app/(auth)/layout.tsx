@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
 
 const points = [
@@ -44,7 +45,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </div>
         </div>
 
-        <p className="relative mt-10 text-xs text-brand-200">© PayVerve. All rights reserved.</p>
+        <p className="relative mt-10 flex flex-wrap gap-x-4 gap-y-1 text-xs text-brand-200">
+          <span>© PayVerve. All rights reserved.</span>
+          <Link href="/terms" className="hover:text-white">Terms</Link>
+          <Link href="/privacy" className="hover:text-white">Privacy</Link>
+        </p>
       </aside>
 
       <main className="flex flex-col bg-white">
@@ -54,6 +59,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="flex flex-1 items-center justify-center px-6 py-10 sm:px-10">
           <div className="w-full max-w-[30rem] animate-fade-up">{children}</div>
         </div>
+        <p className="flex justify-center gap-4 px-6 pb-6 text-xs text-muted lg:hidden">
+          <Link href="/terms" className="hover:text-ink">Terms</Link>
+          <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+        </p>
       </main>
     </div>
   );

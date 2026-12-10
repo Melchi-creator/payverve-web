@@ -199,8 +199,9 @@ export function SignupForm() {
                 <input type="checkbox" checked={form.terms} onChange={(e) => set("terms")(e.target.checked)}
                   className="mt-0.5 h-4 w-4 rounded border-line accent-brand-600" />
                 <span>
-                  I agree to PayVerve&apos;s <a href="#" className="font-medium text-brand-700 hover:underline">Terms of Service</a> and{" "}
-                  <a href="#" className="font-medium text-brand-700 hover:underline">Privacy Policy</a>, and confirm I&apos;m authorised to open this account for the business.
+                  I agree to PayVerve&apos;s{" "}
+                  <a href="/terms" target="_blank" rel="noopener" className="font-medium text-brand-700 hover:underline">Terms of Service</a> and{" "}
+                  <a href="/privacy" target="_blank" rel="noopener" className="font-medium text-brand-700 hover:underline">Privacy Policy</a>, and confirm I&apos;m authorised to open this account for the business.
                 </span>
               </label>
               {errors.terms && <p className="mt-1.5 text-[13px] text-danger-600">{errors.terms}</p>}
