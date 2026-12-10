@@ -1,5 +1,8 @@
 # PayVerve Business (web)
 
+The web version of our Flutter mobile app, built with Next.js, TypeScript and
+Tailwind.
+
 The business dashboard: owners sign up, verify their email, set a transaction
 PIN, verify their identity, create their business, and manage API keys and
 webhooks. Built with Next.js 16 (App Router) and TypeScript.
