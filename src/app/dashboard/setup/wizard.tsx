@@ -126,12 +126,11 @@ function PinStep({ onDone }: { onDone: () => Promise<void> }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const startsWithZero = pin.startsWith("0");
   const mismatch = confirm.length === 4 && confirm !== pin;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (pin.length !== 4 || confirm !== pin || startsWithZero) return;
+    if (pin.length !== 4 || confirm !== pin) return;
     setLoading(true);
     setError(null);
     try {
@@ -148,9 +147,9 @@ function PinStep({ onDone }: { onDone: () => Promise<void> }) {
       {error && <Alert tone="danger">{error}</Alert>}
       <div>
         <p className="mb-2 text-sm font-medium">Choose a 4-digit PIN</p>
-        <CodeInput length={4} value={pin} onChange={setPin} secret autoFocus label="New PIN" invalid={startsWithZero} />
-        <p className={`mt-2 text-[13px] ${startsWithZero ? "text-danger-600" : "text-muted"}`}>
-          Can&apos;t start with 0. Avoid easy ones like 1234 or your birth year.
+        <CodeInput length={4} value={pin} onChange={setPin} secret autoFocus label="New PIN" />
+        <p className="mt-2 text-[13px] text-muted">
+          Avoid easy ones like 1234 or your birth year.
         </p>
       </div>
       <div>
@@ -158,7 +157,7 @@ function PinStep({ onDone }: { onDone: () => Promise<void> }) {
         <CodeInput length={4} value={confirm} onChange={setConfirm} secret label="Confirm PIN" invalid={mismatch} />
         {mismatch && <p className="mt-2 text-[13px] text-danger-600">PINs don&apos;t match.</p>}
       </div>
-      <Button type="submit" loading={loading} disabled={pin.length !== 4 || confirm !== pin || startsWithZero}>Save PIN</Button>
+      <Button type="submit" loading={loading} disabled={pin.length !== 4 || confirm !== pin}>Save PIN</Button>
     </StepForm>
   );
 }
