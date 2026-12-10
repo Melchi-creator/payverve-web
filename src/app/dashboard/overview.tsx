@@ -11,17 +11,32 @@ import { Spinner } from "@/components/ui/spinner";
 import { api, naira } from "@/lib/client";
 import type { ChargePage, Merchant } from "@/lib/types";
 
+type Receiving = {
+  status: "ok" | "kyc_incomplete" | "unavailable" | "unknown" | "no_account";
+  account_number?: string;
+};
+
+const blocked = (r: Receiving | null) => r?.status === "kyc_incomplete" || r?.status === "unavailable";
+
 export function Overview() {
   const { onboarding, loading, error } = useDashboard();
   const [merchant, setMerchant] = useState<Merchant | null>(null);
   const [page, setPage] = useState<ChargePage | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [receiving, setReceiving] = useState<Receiving | null>(null);
 
   useEffect(() => {
     if (!onboarding?.merchant_created) return;
     api<Merchant>("/api/merchant").then(setMerchant).catch(() => {});
     api<ChargePage>("/api/merchant/charges?per_page=5").then(setPage).catch(() => {});
   }, [onboarding?.merchant_created]);
+
+  // Whether other banks can actually pay into the account number. An account
+  // BellBank marked KYC-incomplete looks fine here but refuses every transfer.
+  useEffect(() => {
+    if (!onboarding?.settlement_account_ready) return;
+    api<Receiving>("/api/me/receiving").then(setReceiving).catch(() => {});
+  }, [onboarding?.settlement_account_ready]);
 
   if (loading) return <div className="flex justify-center py-24 text-brand-600"><Spinner className="h-8 w-8" /></div>;
   if (error || !onboarding) return <Alert tone="danger">{error ?? "Couldn't load your dashboard."}</Alert>;
@@ -37,12 +52,27 @@ export function Overview() {
           <h1 className="text-[28px] font-bold tracking-tight">Welcome back</h1>
           <p className="mt-1 text-lg text-ink/80">{onboarding.first_name} {onboarding.last_name}{businessName ? <span className="text-muted"> · {businessName}</span> : null}</p>
         </div>
-        {onboarding.ready_to_accept_payments ? (
+        {onboarding.ready_to_accept_payments && !blocked(receiving) ? (
           <span className="hidden items-center gap-2 rounded-full bg-success-50 px-3 py-1.5 text-sm font-semibold text-success-600 sm:inline-flex">
             <span className="h-2 w-2 animate-pulse rounded-full bg-success-600" /> Live: accepting payments
           </span>
         ) : null}
       </div>
+
+      {receiving?.status === "kyc_incomplete" && (
+        <Alert tone="danger" title="Your account number can't receive money yet">
+          Banks are refusing transfers to {receiving.account_number} because the bank couldn&apos;t complete your
+          identity check. This usually means your name, date of birth or gender doesn&apos;t exactly match your BVN
+          record. Contact <a href="mailto:help@payverve.com" className="font-semibold underline">help@payverve.com</a>{" "}
+          with your BVN details and we&apos;ll fix it.
+        </Alert>
+      )}
+      {receiving?.status === "unavailable" && (
+        <Alert tone="warning" title="We couldn't confirm your account number with the bank">
+          Transfers to {receiving.account_number} may fail. If customers tell you a transfer was refused, contact{" "}
+          <a href="mailto:help@payverve.com" className="font-semibold underline">help@payverve.com</a>.
+        </Alert>
+      )}
 
       {remaining.length > 0 && (
         <Card className="overflow-hidden">

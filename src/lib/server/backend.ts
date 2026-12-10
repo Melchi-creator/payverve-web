@@ -165,6 +165,11 @@ function unauthenticated<T>() {
   };
 }
 
+/** Call Flask with a token the caller already holds (the staff session). */
+export async function callWithToken<T = unknown>(token: string, path: string, opts: CallOptions = {}) {
+  return raw<T>(path, opts, token);
+}
+
 /** The signed-in user's id, which some Flask routes still take in the path. */
 export async function currentUserId() {
   return (await cookies()).get(COOKIE.user)?.value ?? null;

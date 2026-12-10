@@ -46,12 +46,14 @@ export async function api<T = unknown>(
     /* empty body */
   }
 
-  if (res.status === 401 && path !== "/api/auth/login") {
+  if (res.status === 401 && path !== "/api/auth/login" && path !== "/api/staff/login") {
     const next = encodeURIComponent(window.location.pathname + window.location.search);
+    // Staff and owners sign in on different pages with different sessions.
+    const login = path.startsWith("/api/staff/") ? "/staff/login" : "/login";
     // A full navigation on purpose: it drops every piece of client state that
     // belonged to the ended session. Runs outside React, so no router here.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign(`/login?next=${next}&expired=1`);
+    window.location.assign(`${login}?next=${next}&expired=1`);
     throw new ApiError(401, "Your session has ended.");
   }
 
