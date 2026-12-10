@@ -25,8 +25,8 @@ function Icon({ children }: { children: React.ReactNode }) {
 
 /**
  * Two steps on one page, so the email typed in the first is still there for
- * "resend code" in the second: ask for the email, then take the emailed code
- * and the new password together, which is what Flask's reset endpoint wants.
+ * "resend code" and the reset itself in the second: ask for the email, then
+ * send the email, the emailed code and the new password together.
  */
 export function ForgotForm() {
   const router = useRouter();
@@ -85,7 +85,7 @@ export function ForgotForm() {
     setInfo(null);
     setLoading(true);
     try {
-      await api("/api/auth/reset", { method: "POST", body: { verification_code: code, password } });
+      await api("/api/auth/reset", { method: "POST", body: { email_address: email.trim(), verification_code: code, password } });
       router.replace(`/login?reset=1&email=${encodeURIComponent(email.trim())}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't change your password. Please try again.");

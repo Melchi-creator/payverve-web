@@ -5,7 +5,10 @@ const fail = (status: number, message: string) => NextResponse.json({ code: stat
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return forbidden();
-  const body = pick(await readJson(request), ["verification_code", "password"]);
+  // The email ties the code to one account, so Flask can cancel a reset after
+  // a few wrong guesses instead of searching every account for the code.
+  const body = pick(await readJson(request), ["email_address", "verification_code", "password"]);
+  if (typeof body.email_address === "string") body.email_address = body.email_address.trim();
 
   const result = await call("/user-verify-password-reset", { method: "POST", body });
   if (result.status === 200) {
@@ -13,6 +16,9 @@ export async function POST(request: Request) {
   }
 
   const said = String(result.json.message ?? "").toLowerCase();
+  if (said.includes("too many")) {
+    return fail(400, "Too many incorrect codes, so this one has been cancelled. Request a new code below.");
+  }
   if (result.status === 403 && said.includes("expired")) {
     return fail(400, "This code has expired. Request a new one below.");
   }
