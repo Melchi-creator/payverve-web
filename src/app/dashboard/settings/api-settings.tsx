@@ -15,6 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { api, ApiError } from "@/lib/client";
 import type { Merchant } from "@/lib/types";
 import { Quickstart } from "./quickstart";
+import { WebhookGuide } from "./webhook-guide";
 
 type Action =
   | { kind: "roll-secret" }
@@ -142,6 +143,8 @@ export function ApiSettings() {
           onSave={(url) => setAction({ kind: "save-webhook", url })}
           onRoll={() => setAction({ kind: "roll-webhook-secret" })} />
 
+        <WebhookGuide configured={merchant.webhook_configured} />
+
         <Card>
           <CardHeader title="Business & settlement" description="Where buyers' payments land." />
           <dl className="grid gap-6 p-6 sm:grid-cols-3">
@@ -200,7 +203,8 @@ function WebhookCard({ merchant, onSave, onRoll }: { merchant: Merchant; onSave:
     <Card>
       <div id="webhooks" className="scroll-mt-24" />
       <CardHeader title="Webhooks"
-        description="We POST a signed charge.paid event to your server the moment a buyer pays."
+        description={<>We POST a signed charge.paid event to your server the moment a buyer pays.{" "}
+          <a href="#webhook-guide" className="font-semibold text-brand-700 hover:underline">How do I get a webhook URL?</a></>}
         action={merchant.webhook_configured ? <Badge tone="success">Active</Badge> : <Badge>Off</Badge>} />
       <div className="space-y-6 p-6">
         <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start">

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
-import { CopyButton } from "@/components/ui/copy";
+import { CodeBlock } from "@/components/ui/code-block";
 
 const API = process.env.NEXT_PUBLIC_PAYVERVE_PUBLIC_API_URL ?? "https://api.payverve.ng";
 
@@ -101,13 +101,7 @@ export function Quickstart() {
           <div key={s.title} className="min-w-0">
             <p className="font-semibold">{s.title}</p>
             <p className="mt-1 text-sm text-muted">{s.note}</p>
-            <div className="relative mt-3 overflow-hidden rounded-xl bg-brand-950 ring-1 ring-brand-900">
-              <div className="flex items-center justify-between border-b border-white/10 px-4 py-2">
-                <span className="text-xs font-medium text-brand-200">{lang}</span>
-                <CopyButton value={s.code[lang]} className="!h-7 !border-white/15 !bg-white/10 !text-white hover:!bg-white/20" />
-              </div>
-              <pre className="overflow-x-auto p-4 font-mono text-[12.5px] leading-relaxed text-brand-50"><code>{s.code[lang]}</code></pre>
-            </div>
+            <div className="mt-3"><CodeBlock label={lang} code={s.code[lang]} /></div>
           </div>
         ))}
       </div>
