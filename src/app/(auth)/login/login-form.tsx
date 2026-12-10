@@ -23,6 +23,7 @@ export function LoginForm() {
 
   const verified = params.get("verified") === "1";
   const expired = params.get("expired") === "1";
+  const reset = params.get("reset") === "1";
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -45,13 +46,22 @@ export function LoginForm() {
   return (
     <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
       {verified && <Alert tone="success" title="Email verified">Sign in to finish setting up your business.</Alert>}
-      {expired && !verified && <Alert tone="info">Your session ended. Please sign in again.</Alert>}
+      {reset && <Alert tone="success" title="Password changed">Sign in with your new password.</Alert>}
+      {expired && !verified && !reset && <Alert tone="info">Your session ended. Please sign in again.</Alert>}
       {error && <Alert tone="danger">{error}</Alert>}
 
       <Field label="Work email" type="email" autoComplete="email" required value={email}
         onChange={(e) => setEmail(e.target.value)} placeholder="you@business.com" />
-      <Field label="Password" type="password" autoComplete="current-password" required value={password}
-        onChange={(e) => setPassword(e.target.value)} placeholder="Your password" />
+      <div>
+        <Field label="Password" type="password" autoComplete="current-password" required value={password}
+          onChange={(e) => setPassword(e.target.value)} placeholder="Your password" />
+        <div className="mt-2 text-right">
+          <Link href={email.trim() ? `/forgot-password?email=${encodeURIComponent(email.trim())}` : "/forgot-password"}
+            className="text-sm font-semibold text-brand-700 hover:underline">
+            Forgot password?
+          </Link>
+        </div>
+      </div>
 
       <Button type="submit" size="lg" className="w-full" loading={loading} disabled={!email || !password}>
         Sign in
