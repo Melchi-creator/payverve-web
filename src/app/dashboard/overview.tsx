@@ -16,6 +16,8 @@ type Receiving = {
   account_number?: string;
 };
 
+type WalletBalance = { balance: string | null; currency: string; is_active?: boolean };
+
 const blocked = (r: Receiving | null) => r?.status === "kyc_incomplete" || r?.status === "unavailable";
 
 export function Overview() {
@@ -24,6 +26,13 @@ export function Overview() {
   const [page, setPage] = useState<ChargePage | null>(null);
   const [hidden, setHidden] = useState(false);
   const [receiving, setReceiving] = useState<Receiving | null>(null);
+  const [wallet, setWallet] = useState<WalletBalance | null>(null);
+
+  // The wallet only ever holds real money, so it is the same in both modes.
+  useEffect(() => {
+    if (!onboarding) return;
+    api<WalletBalance>("/api/me/wallet").then(setWallet).catch(() => {});
+  }, [onboarding]);
 
   useEffect(() => {
     if (!onboarding?.merchant_created) return;
@@ -106,7 +115,23 @@ export function Overview() {
         </Card>
       )}
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <Card className="p-6">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-sm font-medium text-muted">Wallet balance</p>
+              <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                {hidden ? "₦ ••••••" : wallet?.balance != null ? naira(wallet.balance) : "—"}
+              </p>
+              <p className="mt-2 text-sm text-muted">
+                {wallet && wallet.balance == null
+                  ? "Your wallet opens once your identity is verified."
+                  : mode === "test" ? "Real money. Test payments never change it." : "Payments and deposits land here."}
+              </p>
+            </div>
+          </div>
+        </Card>
+
         <div className="relative overflow-hidden rounded-2xl bg-brand-100 p-6 shadow-card">
           <div aria-hidden className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/40" />
           <div className="relative flex items-start justify-between">
@@ -126,9 +151,14 @@ export function Overview() {
           </div>
         </div>
 
-        <Card className="p-6">
+        <Card className="p-6 md:col-span-2 xl:col-span-1">
           <p className="text-sm font-medium text-muted">Settlement account</p>
-          {merchant?.settlement_account_number ? (
+          {mode === "test" && onboarding.merchant_created ? (
+            <div className="mt-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+              <p className="font-semibold">No bank account in test mode</p>
+              <p className="mt-1">Test payments never touch a bank. Pay a test charge with the simulate buttons on its checkout page. Don&apos;t send real money to your live account to test.</p>
+            </div>
+          ) : merchant?.settlement_account_number ? (
             <div className="mt-2 flex items-end justify-between gap-4">
               <div>
                 <p className="text-2xl font-bold tracking-wider tabular-nums">{merchant.settlement_account_number}</p>
