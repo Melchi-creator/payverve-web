@@ -19,7 +19,7 @@ type Receiving = {
 const blocked = (r: Receiving | null) => r?.status === "kyc_incomplete" || r?.status === "unavailable";
 
 export function Overview() {
-  const { onboarding, loading, error } = useDashboard();
+  const { onboarding, loading, error, mode } = useDashboard();
   const [merchant, setMerchant] = useState<Merchant | null>(null);
   const [page, setPage] = useState<ChargePage | null>(null);
   const [hidden, setHidden] = useState(false);
@@ -28,8 +28,12 @@ export function Overview() {
   useEffect(() => {
     if (!onboarding?.merchant_created) return;
     api<Merchant>("/api/merchant").then(setMerchant).catch(() => {});
-    api<ChargePage>("/api/merchant/charges?per_page=5").then(setPage).catch(() => {});
   }, [onboarding?.merchant_created]);
+
+  useEffect(() => {
+    if (!onboarding?.merchant_created) return;
+    api<ChargePage>(`/api/merchant/charges?per_page=5&mode=${mode}`).then(setPage).catch(() => {});
+  }, [onboarding?.merchant_created, mode]);
 
   // Whether other banks can actually pay into the account number. An account
   // BellBank marked KYC-incomplete looks fine here but refuses every transfer.
@@ -52,7 +56,11 @@ export function Overview() {
           <h1 className="text-[28px] font-bold tracking-tight">Welcome back</h1>
           <p className="mt-1 text-lg text-ink/80">{onboarding.first_name} {onboarding.last_name}{businessName ? <span className="text-muted"> · {businessName}</span> : null}</p>
         </div>
-        {onboarding.ready_to_accept_payments && !blocked(receiving) ? (
+        {mode === "test" && onboarding.merchant_created ? (
+          <span className="hidden items-center gap-2 rounded-full bg-amber-100 px-3 py-1.5 text-sm font-semibold text-amber-900 sm:inline-flex">
+            <span className="h-2 w-2 rounded-full bg-amber-500" /> Test mode: simulated payments only
+          </span>
+        ) : onboarding.ready_to_accept_payments && !blocked(receiving) ? (
           <span className="hidden items-center gap-2 rounded-full bg-success-50 px-3 py-1.5 text-sm font-semibold text-success-600 sm:inline-flex">
             <span className="h-2 w-2 animate-pulse rounded-full bg-success-600" /> Live: accepting payments
           </span>
@@ -103,11 +111,11 @@ export function Overview() {
           <div aria-hidden className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/40" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-brand-900/80">Total collected</p>
+              <p className="text-sm font-medium text-brand-900/80">{mode === "test" ? "Total collected (test)" : "Total collected"}</p>
               <p className="mt-2 text-3xl font-bold tracking-tight text-brand-950 tabular-nums">
                 {hidden ? "₦ ••••••" : naira(page?.summary.paid_amount ?? 0)}
               </p>
-              <p className="mt-2 text-sm text-brand-900/70">{page?.summary.paid_count ?? 0} successful payments</p>
+              <p className="mt-2 text-sm text-brand-900/70">{page?.summary.paid_count ?? 0} successful {mode === "test" ? "test " : ""}payments</p>
             </div>
             <button onClick={() => setHidden((h) => !h)} aria-label={hidden ? "Show amount" : "Hide amount"} className="rounded-lg p-1.5 text-brand-900/70 hover:bg-white/50">
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">

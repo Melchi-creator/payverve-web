@@ -27,6 +27,17 @@ export type Onboarding = {
   ready_to_accept_payments: boolean;
 };
 
+/** Live charges move real money; test charges are simulated. */
+export type Mode = "live" | "test";
+
+export type TestProfile = {
+  keys_issued: boolean;
+  public_key: string | null;
+  secret_key_preview: string | null;
+  webhook_url: string | null;
+  webhook_configured: boolean;
+};
+
 export type Merchant = {
   merchant_id: string;
   business_name: string;
@@ -34,6 +45,7 @@ export type Merchant = {
   secret_key_preview: string;
   webhook_url: string | null;
   webhook_configured: boolean;
+  test: TestProfile;
   is_active: boolean;
   settlement_account_number: string | null;
   settlement_bank: string | null;
@@ -46,7 +58,8 @@ export type Charge = {
   amount: string;
   currency: string;
   status: ChargeStatus;
-  method: "wallet" | "transfer" | null;
+  method: "wallet" | "transfer" | "simulated" | null;
+  livemode?: boolean;
   created_at: string | null;
   paid_at: string | null;
   expires_at: string | null;
@@ -58,6 +71,7 @@ export type ChargePage = {
   per_page: number;
   total: number;
   summary: { paid_count: number; paid_amount: string };
+  mode?: Mode;
 };
 
 export type IssuedKeys = {
@@ -67,4 +81,5 @@ export type IssuedKeys = {
   secret_key: string;
   webhook_url: string | null;
   webhook_secret: string | null;
+  test?: { public_key: string; secret_key: string; webhook_secret: string };
 };
