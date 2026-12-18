@@ -28,7 +28,7 @@ function Icon({ name }: { name: string }) {
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { onboarding } = useDashboard();
+  const { onboarding, mode, setMode } = useDashboard();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -60,7 +60,22 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     <div className="flex h-full flex-col px-5 py-7">
       <div className="px-2"><Logo href="/dashboard" /></div>
 
-      <nav className="mt-12 flex-1 space-y-1" aria-label="Main">
+      {onboarding?.merchant_created && (
+        <div className="mt-8 px-1">
+          <div className="grid grid-cols-2 rounded-xl border border-line bg-canvas p-1" role="radiogroup" aria-label="Dashboard mode">
+            {(["live", "test"] as const).map((m) => (
+              <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
+                className={`rounded-lg py-1.5 text-sm font-semibold transition ${mode === m
+                  ? m === "test" ? "bg-amber-400 text-amber-950 shadow-sm" : "bg-white text-ink shadow-sm"
+                  : "text-muted hover:text-ink"}`}>
+                {m === "live" ? "Live" : "Test"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <nav className="mt-8 flex-1 space-y-1" aria-label="Main">
         {nav.map((item) => {
           const active = item.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(item.href);
           return (
@@ -120,6 +135,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <Logo href="/dashboard" sub={false} />
           <span className="w-8" />
         </header>
+        {mode === "test" && onboarding?.merchant_created && (
+          <div className="sticky top-16 z-20 border-b border-amber-300 bg-amber-100 px-5 py-2 text-center text-sm font-semibold text-amber-900 lg:top-0">
+            Test mode: you&apos;re viewing test data. Test payments never move real money.{" "}
+            <button onClick={() => setMode("live")} className="underline underline-offset-2">Switch to live</button>
+          </div>
+        )}
         <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-12 lg:py-12">{children}</main>
       </div>
     </div>

@@ -27,7 +27,7 @@ export function ChargesTable({ charges }: { charges: Charge[] }) {
               <td className="px-6 py-4 font-mono text-[13px]">{c.reference}</td>
               <td className="px-6 py-4 text-right font-semibold tabular-nums">{naira(c.amount)}</td>
               <td className="px-6 py-4"><StatusBadge status={c.status} /></td>
-              <td className="px-6 py-4 capitalize text-muted">{c.method === "transfer" ? "Bank transfer" : c.method === "wallet" ? "PayVerve wallet" : "—"}</td>
+              <td className="px-6 py-4 capitalize text-muted">{c.method === "transfer" ? "Bank transfer" : c.method === "wallet" ? "PayVerve wallet" : c.method === "simulated" ? "Simulated" : "—"}</td>
               <td className="px-6 py-4 text-muted">{dateTime(c.created_at)}</td>
             </tr>
           ))}

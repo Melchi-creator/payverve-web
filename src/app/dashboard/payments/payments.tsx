@@ -22,7 +22,13 @@ const FILTERS: { id: "" | ChargeStatus; label: string }[] = [
 const PER_PAGE = 20;
 
 export function Payments() {
-  const { onboarding } = useDashboard();
+  const { mode } = useDashboard();
+  // A fresh list per mode: filters and page number start over.
+  return <PaymentsFor key={mode} />;
+}
+
+function PaymentsFor() {
+  const { onboarding, mode } = useDashboard();
   const [status, setStatus] = useState<"" | ChargeStatus>("");
   const [pageNo, setPageNo] = useState(1);
   const [data, setData] = useState<ChargePage | null>(null);
@@ -30,7 +36,7 @@ export function Payments() {
   const [error, setError] = useState<string | null>(null);
 
   const fetchPage = useCallback(() => {
-    const q = new URLSearchParams({ page: String(pageNo), per_page: String(PER_PAGE) });
+    const q = new URLSearchParams({ page: String(pageNo), per_page: String(PER_PAGE), mode });
     if (status) q.set("status", status);
     return api<ChargePage>(`/api/merchant/charges?${q}`)
       .then((d) => { setData(d); setError(null); })
@@ -39,7 +45,7 @@ export function Payments() {
         setData(null);
       })
       .finally(() => setLoading(false));
-  }, [status, pageNo]);
+  }, [status, pageNo, mode]);
 
   useEffect(() => { void fetchPage(); }, [fetchPage]);
 
@@ -62,12 +68,13 @@ export function Payments() {
 
   return (
     <>
-      <PageHeader title="Payments" subtitle="Every charge your server has created, newest first."
+      <PageHeader title={mode === "test" ? "Test payments" : "Payments"}
+        subtitle={mode === "test" ? "Charges created with your test secret key. None of them moved real money." : "Every charge your server has created, newest first."}
         action={<Button variant="secondary" onClick={load} disabled={loading}>Refresh</Button>} />
 
       {data && (
         <div className="mb-6 grid gap-4 sm:grid-cols-3">
-          <Stat label="Collected" value={naira(data.summary.paid_amount)} />
+          <Stat label={mode === "test" ? "Collected (test)" : "Collected"} value={naira(data.summary.paid_amount)} />
           <Stat label="Successful payments" value={String(data.summary.paid_count)} />
           <Stat label={status ? `${FILTERS.find((f) => f.id === status)?.label} charges` : "All charges"} value={String(data.total)} />
         </div>
@@ -91,8 +98,10 @@ export function Payments() {
         ) : data && data.charges.length > 0 ? (
           <div className={loading ? "opacity-60 transition-opacity" : ""}><ChargesTable charges={data.charges} /></div>
         ) : !error ? (
-          <EmptyPayments title={status ? `No ${status} payments` : "No payments yet"}
-            body="Charges your server creates with your secret key show up here with their status." />
+          <EmptyPayments title={status ? `No ${status} ${mode === "test" ? "test " : ""}payments` : mode === "test" ? "No test payments yet" : "No payments yet"}
+            body={mode === "test"
+              ? "Create a charge with your sk_test_ key, then pay it on the checkout page with \"Simulate successful payment\"."
+              : "Charges your server creates with your secret key show up here with their status."} />
         ) : null}
 
         {data && data.total > data.per_page && (

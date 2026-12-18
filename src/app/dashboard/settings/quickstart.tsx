@@ -76,6 +76,32 @@ if not hmac.compare_digest(expected, request.headers.get("X-Payverve-Signature",
     abort(401)`,
     },
   },
+  test: {
+    title: "3. Test without real money",
+    note: "Use your sk_test_ key for steps 1 and 2. Pay a test charge with the checkout page's simulate buttons, or from your tests with this call. Your test webhook gets charge.paid with \"livemode\": false.",
+    code: {
+      cURL: `curl -X POST ${API}/charges/ORDER-1042/simulate-payment \\
+  -H "Authorization: Bearer $PAYVERVE_TEST_SECRET_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"outcome": "success"}'   # or "failure"`,
+      "Node.js": `// In your integration tests, with the sk_test_ key only.
+await fetch(\`${API}/charges/\${order.id}/simulate-payment\`, {
+  method: "POST",
+  headers: {
+    Authorization: \`Bearer \${process.env.PAYVERVE_TEST_SECRET_KEY}\`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ outcome: "success" }), // or "failure"
+});`,
+      Python: `# In your integration tests, with the sk_test_ key only.
+requests.post(
+    f"${API}/charges/{order.id}/simulate-payment",
+    headers={"Authorization": f"Bearer {os.environ['PAYVERVE_TEST_SECRET_KEY']}"},
+    json={"outcome": "success"},   # or "failure"
+    timeout=30,
+)`,
+    },
+  },
 } as const;
 
 type Lang = keyof typeof snippets.charge.code;
@@ -85,7 +111,7 @@ export function Quickstart() {
   const [lang, setLang] = useState<Lang>("cURL");
   return (
     <Card>
-      <CardHeader title="Quickstart" description="Accept your first payment in two calls."
+      <CardHeader title="Quickstart" description="Accept your first payment in two calls, and test it without real money."
         action={
           <div className="flex rounded-xl bg-canvas p-1" role="tablist" aria-label="Language">
             {LANGS.map((l) => (

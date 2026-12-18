@@ -92,6 +92,11 @@ export function SetupWizard() {
                                 { label: "Secret key", value: keys.secret_key },
                               ];
                               if (keys.webhook_secret) list.push({ label: "Webhook secret", value: keys.webhook_secret });
+                              if (keys.test) {
+                                list.push({ label: "Test public key", value: keys.test.public_key });
+                                list.push({ label: "Test secret key", value: keys.test.secret_key });
+                                list.push({ label: "Test webhook secret", value: keys.test.webhook_secret });
+                              }
                               setRevealed(list);
                             }}
                           />
