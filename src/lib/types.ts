@@ -2,10 +2,23 @@ export type Onboarding = {
   user_id: string;
   first_name: string;
   last_name: string;
+  /** The rest of what the BVN check compares, so the KYC step can show and correct it. */
+  middle_name: string | null;
+  date_of_birth: string | null; // YYYY-MM-DD
+  gender: string | null;
+  /** True once the BVN is verified: identity can then only be changed by staff. */
+  identity_locked: boolean;
   email_address: string;
   email_verified: boolean;
   transaction_pin_set: boolean;
-  kyc: { tier: number; bvn_present: boolean; nin_present: boolean; address_present: boolean };
+  kyc: {
+    tier: number;
+    bvn_present: boolean;
+    nin_present: boolean;
+    address_present: boolean;
+    /** Failed BVN checks left before a 24-hour wait. */
+    bvn_attempts_left: number;
+  };
   kyc_complete: boolean;
   settlement_account_ready: boolean;
   merchant_created: boolean;

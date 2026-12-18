@@ -9,7 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CodeInput } from "@/components/ui/code-input";
-import { Field, TextArea } from "@/components/ui/field";
+import { Field, SelectField, TextArea } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { api, ApiError } from "@/lib/client";
 import type { IssuedKeys, Onboarding } from "@/lib/types";
@@ -162,6 +162,14 @@ function PinStep({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
+/** The fields a failed BVN check named, from the API error body. */
+function mismatchedFields(err: unknown): string[] {
+  if (!(err instanceof ApiError)) return [];
+  const data = (err.body as { data?: { mismatched_fields?: unknown } } | undefined)?.data;
+  const fields = data?.mismatched_fields;
+  return Array.isArray(fields) ? fields.filter((f): f is string => typeof f === "string" && f !== "bvn") : [];
+}
+
 function KycStep({ onboarding, onDone }: { onboarding: Onboarding; onDone: () => Promise<void> }) {
   const { kyc } = onboarding;
   const [bvn, setBvn] = useState("");
@@ -169,9 +177,14 @@ function KycStep({ onboarding, onDone }: { onboarding: Onboarding; onDone: () =>
   const [address, setAddress] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [wrong, setWrong] = useState<string[]>([]);
 
   const need = { bvn: !kyc.bvn_present, nin: !kyc.nin_present, address: !kyc.address_present };
+  const outOfAttempts = need.bvn && kyc.bvn_attempts_left <= 0;
   const valid =
+    !editing &&
+    !outOfAttempts &&
     (!need.bvn || /^\d{11}$/.test(bvn)) &&
     (!need.nin || /^\d{11}$/.test(nin)) &&
     (!need.address || address.trim().length >= 10);
@@ -187,10 +200,15 @@ function KycStep({ onboarding, onDone }: { onboarding: Onboarding; onDone: () =>
     if (need.address) body.address = address.trim();
     try {
       await api("/api/account/kyc", { method: "PUT", body });
+      setWrong([]);
       await onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "We couldn't verify those details.");
-      await onDone(); // some fields may have been saved even if one failed
+      const fields = mismatchedFields(err);
+      setWrong(fields);
+      // A mismatch is fixed by correcting the details, so open them.
+      if (fields.length) setEditing(true);
+      await onDone(); // some fields may have been saved even if one failed; also refreshes attempts left
       setLoading(false);
     }
   }
@@ -199,25 +217,150 @@ function KycStep({ onboarding, onDone }: { onboarding: Onboarding; onDone: () =>
     set(e.target.value.replace(/\D/g, "").slice(0, 11));
 
   return (
-    <StepForm onSubmit={submit}>
+    <div className="space-y-5">
       {error && <Alert tone="danger">{error}</Alert>}
+      {outOfAttempts && (
+        <Alert tone="danger">
+          Too many failed BVN checks. You can try again 24 hours after your last attempt, or contact support.
+        </Alert>
+      )}
       <Alert tone="info">
-        We check your name and date of birth against your BVN. Your BVN and NIN are encrypted and never shown in full again.
+        We check your name, date of birth and gender against your BVN. Your BVN and NIN are encrypted and never shown in full again.
       </Alert>
-      {need.bvn ? (
-        <Field label="Bank Verification Number (BVN)" inputMode="numeric" value={bvn} onChange={digits(setBvn)}
-          placeholder="11 digits" hint="Dial *565*0# on your registered line to get it." autoComplete="off" />
-      ) : <Done label="BVN verified" />}
-      {need.nin ? (
-        <Field label="National Identification Number (NIN)" inputMode="numeric" value={nin} onChange={digits(setNin)}
-          placeholder="11 digits" autoComplete="off" />
-      ) : <Done label="NIN added" />}
-      {need.address ? (
-        <TextArea label="Residential address" value={address} onChange={(e) => setAddress(e.target.value)}
-          placeholder="House number, street, city, state" autoComplete="street-address" />
-      ) : <Done label="Address added" />}
-      <Button type="submit" loading={loading} disabled={!valid}>Verify identity</Button>
-    </StepForm>
+      {need.bvn && (
+        <IdentityDetails
+          onboarding={onboarding}
+          editing={editing}
+          wrong={wrong}
+          onEdit={() => setEditing(true)}
+          onClose={() => setEditing(false)}
+          onSaved={async () => {
+            setEditing(false);
+            setWrong([]);
+            setError(null);
+            await onDone();
+          }}
+        />
+      )}
+      <StepForm onSubmit={submit}>
+        {need.bvn ? (
+          <Field label="Bank Verification Number (BVN)" inputMode="numeric" value={bvn} onChange={digits(setBvn)}
+            placeholder="11 digits" autoComplete="off" disabled={outOfAttempts}
+            hint={kyc.bvn_attempts_left < 5 && !outOfAttempts
+              ? `${kyc.bvn_attempts_left} attempt${kyc.bvn_attempts_left === 1 ? "" : "s"} left today.`
+              : "Dial *565*0# on your registered line to get it."} />
+        ) : <Done label="BVN verified" />}
+        {need.nin ? (
+          <Field label="National Identification Number (NIN)" inputMode="numeric" value={nin} onChange={digits(setNin)}
+            placeholder="11 digits" autoComplete="off" />
+        ) : <Done label="NIN added" />}
+        {need.address ? (
+          <TextArea label="Residential address" value={address} onChange={(e) => setAddress(e.target.value)}
+            placeholder="House number, street, city, state" autoComplete="street-address" />
+        ) : <Done label="Address added" />}
+        <Button type="submit" loading={loading} disabled={!valid}>Verify identity</Button>
+        {editing && <p className="text-[13px] text-muted">Save or cancel your details first.</p>}
+      </StepForm>
+    </div>
+  );
+}
+
+const formatDob = (iso: string | null) =>
+  iso ? new Intl.DateTimeFormat("en-NG", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`)) : "Not set";
+
+const capitalised = (s: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : "Not set");
+
+/** Name, date of birth and gender as the BVN check will compare them, with a way to correct them. */
+function IdentityDetails({
+  onboarding, editing, wrong, onEdit, onClose, onSaved,
+}: {
+  onboarding: Onboarding;
+  editing: boolean;
+  wrong: string[];
+  onEdit: () => void;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [first, setFirst] = useState(onboarding.first_name ?? "");
+  const [middle, setMiddle] = useState(onboarding.middle_name ?? "");
+  const [last, setLast] = useState(onboarding.last_name ?? "");
+  const [dob, setDob] = useState(onboarding.date_of_birth ?? "");
+  const [gender, setGender] = useState((onboarding.gender ?? "").toLowerCase());
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const flag = (field: string) => (wrong.includes(field) ? "Doesn't match your BVN record." : null);
+  const valid = first.trim() && last.trim() && /^\d{4}-\d{2}-\d{2}$/.test(dob) && (gender === "male" || gender === "female");
+
+  function cancel() {
+    setFirst(onboarding.first_name ?? "");
+    setMiddle(onboarding.middle_name ?? "");
+    setLast(onboarding.last_name ?? "");
+    setDob(onboarding.date_of_birth ?? "");
+    setGender((onboarding.gender ?? "").toLowerCase());
+    setError(null);
+    onClose();
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!valid) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api("/api/account/profile", {
+        method: "PUT",
+        body: { first_name: first.trim(), middle_name: middle.trim(), last_name: last.trim(), date_of_birth: dob, gender },
+      });
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't save your details.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!editing) {
+    const name = [onboarding.first_name, onboarding.middle_name, onboarding.last_name].filter(Boolean).join(" ");
+    return (
+      <div className="rounded-xl border border-line bg-canvas p-4">
+        <div className="flex items-start justify-between gap-4">
+          <dl className="grid gap-1 text-sm">
+            <div><dt className="inline text-muted">Name: </dt><dd className="inline font-medium">{name}</dd></div>
+            <div><dt className="inline text-muted">Date of birth: </dt><dd className="inline font-medium">{formatDob(onboarding.date_of_birth)}</dd></div>
+            <div><dt className="inline text-muted">Gender: </dt><dd className="inline font-medium">{capitalised(onboarding.gender)}</dd></div>
+          </dl>
+          <Button type="button" variant="secondary" onClick={onEdit}>Edit</Button>
+        </div>
+        <p className="mt-3 text-[13px] text-muted">
+          These must match your BVN record. You can change them until your BVN is verified.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={save} noValidate className="space-y-4 rounded-xl border border-line bg-canvas p-4">
+      <p className="text-sm font-medium">Correct your details to match your BVN record</p>
+      {error && <Alert tone="danger">{error}</Alert>}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field label="First name" value={first} onChange={(e) => setFirst(e.target.value)} error={flag("first_name")} autoComplete="given-name" />
+        <Field label="Middle name (optional)" value={middle} onChange={(e) => setMiddle(e.target.value)} autoComplete="additional-name" />
+        <Field label="Last name" value={last} onChange={(e) => setLast(e.target.value)} error={flag("last_name")} autoComplete="family-name" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Date of birth" type="date" value={dob} onChange={(e) => setDob(e.target.value)} error={flag("date_of_birth")} autoComplete="bday" />
+        <SelectField label="Gender" value={gender} onChange={(e) => setGender(e.target.value)} error={flag("gender")}>
+          <option value="" disabled>Choose…</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+        </SelectField>
+      </div>
+      <div className="flex gap-3">
+        <Button type="submit" loading={saving} disabled={!valid}>Save details</Button>
+        <Button type="button" variant="secondary" onClick={cancel} disabled={saving}>Cancel</Button>
+      </div>
+    </form>
   );
 }
 
