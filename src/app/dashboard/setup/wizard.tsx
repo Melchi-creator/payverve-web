@@ -163,11 +163,16 @@ function PinStep({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 /** The fields a failed BVN check named, from the API error body. */
-function mismatchedFields(err: unknown): string[] {
-  if (!(err instanceof ApiError)) return [];
-  const data = (err.body as { data?: { mismatched_fields?: unknown } } | undefined)?.data;
+/** Which personal details a failed identity check disagreed with, and which record it was checked against. */
+function failedCheck(err: unknown): { identifier: string | null; fields: string[] } {
+  if (!(err instanceof ApiError)) return { identifier: null, fields: [] };
+  const data = (err.body as { data?: { mismatched_fields?: unknown; identifier?: unknown } } | undefined)?.data;
   const fields = data?.mismatched_fields;
-  return Array.isArray(fields) ? fields.filter((f): f is string => typeof f === "string" && f !== "bvn") : [];
+  return {
+    identifier: typeof data?.identifier === "string" ? data.identifier : null,
+    // "bvn"/"nin" mean the number itself wasn't found: that is fixed in its own field, not in the details.
+    fields: Array.isArray(fields) ? fields.filter((f): f is string => typeof f === "string" && f !== "bvn" && f !== "nin") : [],
+  };
 }
 
 function KycStep({ onboarding, onDone }: { onboarding: Onboarding; onDone: () => Promise<void> }) {
@@ -181,9 +186,12 @@ function KycStep({ onboarding, onDone }: { onboarding: Onboarding; onDone: () =>
   const [wrong, setWrong] = useState<string[]>([]);
 
   const need = { bvn: !kyc.bvn_present, nin: !kyc.nin_present, address: !kyc.address_present };
-  const outOfAttempts = need.bvn && kyc.bvn_attempts_left <= 0;
+  // BVN and NIN checks share one daily limit.
+  const outOfAttempts = (need.bvn || need.nin) && kyc.bvn_attempts_left <= 0;
+  // Details can only be corrected until the BVN passes; after that they are locked.
+  const editorOpen = editing && need.bvn;
   const valid =
-    !editing &&
+    !editorOpen &&
     !outOfAttempts &&
     (!need.bvn || /^\d{11}$/.test(bvn)) &&
     (!need.nin || /^\d{11}$/.test(nin)) &&
@@ -204,10 +212,14 @@ function KycStep({ onboarding, onDone }: { onboarding: Onboarding; onDone: () =>
       await onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "We couldn't verify those details.");
-      const fields = mismatchedFields(err);
-      setWrong(fields);
-      // A mismatch is fixed by correcting the details, so open them.
-      if (fields.length) setEditing(true);
+      const { identifier, fields } = failedCheck(err);
+      // A BVN mismatch is fixed by correcting the details, so open them. A NIN
+      // mismatch is checked after the BVN passed, when the details are locked:
+      // the NIN itself is the likely mistake.
+      const canCorrect = identifier === "bvn" && fields.length > 0;
+      setWrong(canCorrect ? fields : []);
+      setEditing(canCorrect);
+      if (identifier === "nin") setNin("");
       await onDone(); // some fields may have been saved even if one failed; also refreshes attempts left
       setLoading(false);
     }
@@ -221,16 +233,16 @@ function KycStep({ onboarding, onDone }: { onboarding: Onboarding; onDone: () =>
       {error && <Alert tone="danger">{error}</Alert>}
       {outOfAttempts && (
         <Alert tone="danger">
-          Too many failed BVN checks. You can try again 24 hours after your last attempt, or contact support.
+          Too many failed identity checks. You can try again 24 hours after your last attempt, or contact support.
         </Alert>
       )}
       <Alert tone="info">
-        We check your name, date of birth and gender against your BVN. Your BVN and NIN are encrypted and never shown in full again.
+        We check your name, date of birth and gender against your BVN and NIN. Both are encrypted and never shown in full again.
       </Alert>
       {need.bvn && (
         <IdentityDetails
           onboarding={onboarding}
-          editing={editing}
+          editing={editorOpen}
           wrong={wrong}
           onEdit={() => setEditing(true)}
           onClose={() => setEditing(false)}
@@ -252,14 +264,17 @@ function KycStep({ onboarding, onDone }: { onboarding: Onboarding; onDone: () =>
         ) : <Done label="BVN verified" />}
         {need.nin ? (
           <Field label="National Identification Number (NIN)" inputMode="numeric" value={nin} onChange={digits(setNin)}
-            placeholder="11 digits" autoComplete="off" />
+            placeholder="11 digits" autoComplete="off" disabled={outOfAttempts}
+            hint={!need.bvn && kyc.bvn_attempts_left < 5 && !outOfAttempts
+              ? `${kyc.bvn_attempts_left} attempt${kyc.bvn_attempts_left === 1 ? "" : "s"} left today.`
+              : "Dial *346# on your registered line to get it."} />
         ) : <Done label="NIN added" />}
         {need.address ? (
           <TextArea label="Residential address" value={address} onChange={(e) => setAddress(e.target.value)}
             placeholder="House number, street, city, state" autoComplete="street-address" />
         ) : <Done label="Address added" />}
         <Button type="submit" loading={loading} disabled={!valid}>Verify identity</Button>
-        {editing && <p className="text-[13px] text-muted">Save or cancel your details first.</p>}
+        {editorOpen && <p className="text-[13px] text-muted">Save or cancel your details first.</p>}
       </StepForm>
     </div>
   );
