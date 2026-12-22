@@ -152,19 +152,21 @@ export function Overview() {
         </div>
 
         <Card className="p-6 md:col-span-2 xl:col-span-1">
-          <p className="text-sm font-medium text-muted">Settlement account</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-medium text-muted">Settlement account</p>
+            {mode !== "test" && merchant?.settlement_account_number && (
+              <CopyButton value={merchant.settlement_account_number} className="-my-1.5 shrink-0" />
+            )}
+          </div>
           {mode === "test" && onboarding.merchant_created ? (
             <div className="mt-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
               <p className="font-semibold">No bank account in test mode</p>
               <p className="mt-1">Test payments never touch a bank. Pay a test charge with the simulate buttons on its checkout page. Don&apos;t send real money to your live account to test.</p>
             </div>
           ) : merchant?.settlement_account_number ? (
-            <div className="mt-2 flex items-end justify-between gap-4">
-              <div>
-                <p className="text-2xl font-bold tracking-wider tabular-nums">{merchant.settlement_account_number}</p>
-                <p className="mt-1 text-sm text-muted">{merchant.settlement_bank} · NGN</p>
-              </div>
-              <CopyButton value={merchant.settlement_account_number} />
+            <div className="mt-2">
+              <p className="text-2xl font-bold tracking-wider tabular-nums xl:text-xl 2xl:text-2xl">{merchant.settlement_account_number}</p>
+              <p className="mt-1 text-sm text-muted">{merchant.settlement_bank} · NGN</p>
             </div>
           ) : (
             <p className="mt-3 text-sm text-muted">Your account number appears here once your identity is verified. Buyers transfer to it at checkout.</p>
